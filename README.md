@@ -1,4 +1,4 @@
-DCART 484 - Weather Station
+DCART 484 - 
 [Weather Station](https://sherwinduran.github.io/dcart484-weatherStation/3d.html)
 
 Sherwin Duran
