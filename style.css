@@ -43,3 +43,11 @@ p {
 .navbar a:hover {
   opacity: 0.5;
 }
+
+video {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    display: block;
+    margin: 20px auto;
+}
