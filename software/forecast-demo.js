@@ -12,7 +12,7 @@ const BASE = new URL('.', import.meta.url);
 const HOUR = 3600000, HOURS = 72, ORIGINS = 152;
 const FIRST = Date.UTC(2026, 9, 1);           // first forecast: 1 Oct 2026, 00:00
 // Default view: a typical forecast (11 Oct, 18:00), where the AI's 12-hour error
-// (1.45 °C) is close to its average over all forecasts (1.52 °C).
+// (1.45 °C) is close to its average over all forecasts  (1.52 °C).
 const TYPICAL = 43;
 const SERIES = [
   { key: 'actual', name: 'What happened', cls: 'actual' },
