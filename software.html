@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>DCART 484 Weather Station</title>
+<!-- Software page: Tianshun Wu (website, server, AI forecast) -->
+<script type="module" src="software/signal-flow.js"></script>
+<script type="module" src="software/forecast-demo.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+  <a href="assembly.html">Assembly</a>
+  <a href="index.html">Project Overview</a>
+  <a href="3d.html">3D Design</a>
+  <a href="software.html" aria-current="page">Software</a>
+</nav>
+
+<h1>Software &amp; Forecast</h1>
+<img src="software/img/phone-page.jpg" style="max-width:100%" alt="Two screenshots of the station's French phone page in high-contrast black and yellow: four large buttons to make the station speak (Température, Humidité, Pression, Qualité de l’air) above the current temperature, and the station voice settings with volume and speed buttons.">
+<p>The Raspberry Pi inside the station runs its own web server and Wi-Fi network.
+  Jérôme connects his phone, opens the page and controls the station with TalkBack, his screen reader.
+  Every button has a French spoken name, and each press is confirmed in one short sentence.</p>
+
+<h2>- The phone as the controller</h2>
+<p>The physical buttons were fragile, so everything they did can now be sent from the phone.
+  Follow one request from the phone to the speaker, with the code that runs at each step.</p>
+<signal-flow>
+  <p>Phone → web server on the Pi → local connection (port 8424) → button program → speaker.</p>
+</signal-flow>
+
+<h2>- An AI forecast from three sensors</h2>
+<p>Our sensor measures temperature, humidity and pressure, with no wind or rain gauge.
+  A formula could only extend the recent trend. A small model trained on four years of Montréal weather
+  learns how changes in pressure and humidity shape the next hours, and runs offline on the Pi.</p>
+<p>Below, the real model runs in your browser. Pick a moment in autumn 2026 and compare its forecast
+  with the original formula and with what actually happened.</p>
+<forecast-demo>
+  <p>Over 152 forecasts in October and November 2026, the AI model's error for the next 12 hours was 1.52 °C,
+    compared with 2.23 °C for the formula (32% less).</p>
+</forecast-demo>
+
+<p>Website, server, voice control and forecast by Tianshun Wu.
+  Code: <a href="https://github.com/Alibaba1555/CART-484-weather-info-interface-prototype/tree/Sensor">station website</a> ·
+  <a href="https://github.com/Alibaba1555/CART-484-weather-AI-Model">AI model</a></p>
+
+</body>
+</html>
