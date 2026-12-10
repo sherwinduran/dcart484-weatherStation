@@ -8,6 +8,7 @@
 <!-- Software page: Tianshun Wu (website, server, AI forecast) -->
 <script type="module" src="software/signal-flow.js"></script>
 <script type="module" src="software/forecast-demo.js"></script>
+<script type="module" src="software/jerome-mode.js"></script>
 </head>
 <body>
 
@@ -23,6 +24,14 @@
 <p>The Raspberry Pi inside the station runs its own web server and Wi-Fi network.
   Jérôme connects his phone, opens the page and controls the station with TalkBack, his screen reader.
   Every button has a French spoken name, and each press is confirmed in one short sentence.</p>
+
+<h2>- Experience it like Jérôme</h2>
+<p>Jérôme sees some light and colour but no detail, and listens to TalkBack on his phone at high speed.
+  Try this page his way, then hear what we changed in the station page so that TalkBack reads it well.</p>
+<jerome-mode>
+  <p>Our changes for TalkBack: a French spoken name for every button, values linked to the buttons that change them,
+    one-sentence confirmations, units written as words, and the maximum speech speed by default.</p>
+</jerome-mode>
 
 <h2>- The phone as the controller</h2>
 <p>The physical buttons were fragile, so everything they did can now be sent from the phone.
