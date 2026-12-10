@@ -11,6 +11,8 @@
  * Uses the browser's own speech (Web Speech API); captions show every word.
  */
 
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 const RATES = { Normal: 1, Fast: 1.8, 'Jérôme': 3 };   // Jérôme listens at about 3× speed
 
 // What TalkBack announced on the station page before and after our changes.
@@ -33,26 +35,52 @@ const CHANGES = [
     after: { say: 'La température est de 6 degrés.', rate: 3, note: 'Jérôme listens much faster, so speed now starts at the maximum.' } },
 ];
 
-const CSS = `
-:host{display:block;max-width:640px;margin:20px auto 40px;font:inherit;color:#000;text-align:left}
+// The card follows the host page's theme through custom properties:
+// --jm-ink, --jm-bg, --jm-muted, --jm-accent (defaults: black on white).
+const CARD_CSS = `
+:host{display:block;max-width:640px;margin:20px auto 40px;font:inherit;text-align:left;
+  --_ink:var(--jm-ink,#000);--_bg:var(--jm-bg,#fff);--_muted:var(--jm-muted,#444);--_accent:var(--jm-accent,#0a8f3c);color:var(--_ink)}
 *{box-sizing:border-box}
-.card{border:1px solid #000;padding:18px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button,select{font:inherit;min-height:44px;border:1px solid #000;background:#fff;color:#000;padding:0 14px;cursor:pointer}
-button.main{background:#000;color:#fff}
-button:hover{background:#000;color:#fff}
-:focus-visible{outline:3px solid #0a8f3c;outline-offset:2px}
-.hint{font-size:14px;color:#444;margin:10px 0 0}
-.layer{position:fixed;inset:0;z-index:2147483646;display:none}
+.card{border:1px solid var(--_ink);border-radius:8px;padding:16px;background:var(--_bg)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{font:inherit;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:96px;padding:14px 16px;border:2px solid var(--_ink);border-radius:8px;background:var(--_bg);color:var(--_ink);cursor:pointer;transition:transform .12s ease}
+.tile strong{font-size:18px;line-height:1.25}
+.tile span{font-size:14px;line-height:1.35;opacity:.85}
+.tile.primary{background:var(--_ink);color:var(--_bg)}
+.tile:hover{transform:translateY(-2px)}
+.tile .icon{width:26px;height:26px;margin-bottom:2px}
+.speed{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.speed .lab{font-weight:700;font-size:15px}
+.seg{display:inline-flex;border:2px solid var(--_ink);border-radius:999px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:0;background:transparent;color:var(--_ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--_ink)}
+.seg button[aria-checked="true"]{background:var(--_ink);color:var(--_bg);font-weight:700}
+.keys{font-size:14px;color:var(--_muted);margin:12px 0 0}
+.note{font-size:12px;color:var(--_muted);margin:6px 0 0}
+.how{margin-top:14px;border-top:1px solid var(--_ink);padding-top:12px}
+.how h3{margin:0 0 4px;font-size:18px;line-height:1.3}
+.how p{margin:8px 0;font-size:15px;line-height:1.5}
+pre{margin:6px 0;padding:10px 12px;background:#111;color:#f5f5f5;border:1px solid #555;border-radius:6px;overflow-x:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
+.said{font-style:italic}
+:focus-visible{outline:3px solid var(--_accent);outline-offset:3px}
+@media (max-width:560px){.tiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
+`;
+// The overlay lives in its own host directly under <body>, outside the
+// blurred content, so it works wherever the card is placed in the page.
+const LAYER_CSS = `
+*{box-sizing:border-box}
+.layer{position:fixed;inset:0;z-index:2147483646;display:none;font:16px/1.4 system-ui,Arial,sans-serif}
 .layer.on{display:block}
 .catch{position:absolute;inset:0;background:transparent;touch-action:pan-y}
 .focus{position:fixed;border:4px solid #0a8f3c;border-radius:6px;box-shadow:0 0 0 3px rgba(255,255,255,.7);pointer-events:none;transition:all .18s ease;display:none}
 .bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(680px,calc(100% - 24px));background:#111;color:#fff;padding:14px 16px;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.45)}
-.bar .cap{font-size:20px;line-height:1.35;min-height:2.7em}
-.bar .sub{font-size:14px;color:#cfcfcf;margin-top:6px;min-height:1.4em}
-.bar .row{margin-top:10px}
-.bar button,.bar select{background:#222;color:#fff;border-color:#888;min-height:40px;font-size:15px}
-.bar button:hover{background:#fff;color:#000}
+.cap{font-size:20px;line-height:1.35;min-height:2.7em}
+.sub{font-size:14px;color:#cfcfcf;margin-top:6px;min-height:1.4em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+button{font:inherit;background:#222;color:#fff;border:1px solid #888;min-height:40px;font-size:15px;padding:0 14px;cursor:pointer}
+button:hover{background:#fff;color:#000}
+:focus-visible{outline:3px solid #0a8f3c;outline-offset:2px}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;margin-right:8px;vertical-align:2px}
 .tag.before{background:#5a5a5a}.tag.after{background:#0a8f3c}
 @media (prefers-reduced-motion:reduce){.focus{transition:none}}
@@ -62,19 +90,43 @@ class JeromeMode extends HTMLElement {
   constructor() {
     super();
     this.root = this.attachShadow({ mode: 'open' });
-    this.root.innerHTML = `<style>${CSS}</style>
+    this.root.innerHTML = `<style>${CARD_CSS}</style>
       <div class="card">
-        <div class="row">
-          <button type="button" class="main" id="explore">Explore this page like Jérôme</button>
-          <button type="button" id="changes">Hear what we changed for TalkBack</button>
+        <div class="tiles">
+          <button type="button" class="tile primary" id="explore">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+            <strong>Explore this page like Jérôme</strong>
+            <span>Blurred view, green focus box, fast speech</span>
+          </button>
+          <button type="button" class="tile" id="changes">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg>
+            <strong>Hear what we changed for TalkBack</strong>
+            <span>Five controls, before and after</span>
+          </button>
         </div>
-        <div class="row" style="margin-top:10px">
-          <label for="rate">Speech speed</label>
-          <select id="rate">${Object.keys(RATES).map(k => `<option${k === 'Jérôme' ? ' selected' : ''}>${k}</option>`).join('')}</select>
+        <div class="speed">
+          <span class="lab" id="speed-label">Speech speed</span>
+          <div class="seg" role="radiogroup" aria-labelledby="speed-label">
+            ${Object.entries(RATES).map(([k, v]) => `<button type="button" role="radio" data-speed="${k}" aria-checked="${k === 'Jérôme'}">${k} ${v}×</button>`).join('')}
+          </div>
         </div>
-        <p class="hint">Turn your sound on. Use the arrow keys or swipe left and right to move, Esc to leave. If you already use a screen reader, keep yours: this demo speaks on its own.</p>
-        <p class="hint">The “Jérôme” speed is about 3× normal. Chrome’s built-in voices top out at about 2×, and the browser quietly caps anything faster, so in Chrome “Fast” and “Jérôme” may sound the same. Edge’s voices can usually read faster.</p>
+        <p class="keys">Turn your sound on. Move with the left and right arrow keys or by swiping; press Esc to leave. If you already use a screen reader, keep yours: this demo speaks on its own.</p>
+        <p class="note">Chrome’s built-in voices top out at about 2× and quietly cap anything faster, so in Chrome “Fast” and “Jérôme” may sound the same. Edge’s voices can usually read faster.</p>
+        <section class="how" aria-labelledby="how-title">
+          <h3 id="how-title">How does TalkBack know what to say?</h3>
+          <p>It does not see the screen. It reads text written into the page’s code for screen readers. Our volume button only shows a “−” sign, so we gave it a spoken name and linked it to its value:</p>
+          <pre><code>${esc('<button aria-label="Baisser le volume" aria-describedby="volume-value">−</button>\n<p id="volume-value">Volume : 9 sur 10</p>')}</code></pre>
+          <p>TalkBack says: <span class="said">“Baisser le volume, bouton. Volume : 9 sur 10.”</span> Without the name, it would only say “bouton”.</p>
+          <p>Photos work the same way, with <strong>alt text</strong>: a written description that replaces the image for a screen reader. That is how this demo describes every photo on the page.</p>
+          <pre><code>${esc('<img src="station.jpg" alt="The finished station on a grey table, lid open, four coloured buttons and two knobs">')}</code></pre>
+          <p>TalkBack says: <span class="said">“The finished station on a grey table…, image.”</span> Without alt text: just “image”, or the file name.</p>
+        </section>
       </div>
+`;
+    this.portal = document.createElement('div');
+    this.portal.className = 'jm-layer-host';
+    this.layerRoot = this.portal.attachShadow({ mode: 'open' });
+    this.layerRoot.innerHTML = `<style>${LAYER_CSS}</style>
       <div class="layer" id="layer" role="dialog" aria-modal="true" aria-label="Screen reader simulation">
         <div class="catch" id="catch"></div>
         <div class="focus" id="focus"></div>
@@ -89,11 +141,23 @@ class JeromeMode extends HTMLElement {
           </div>
         </div>
       </div>`;
-    this.$ = id => this.root.getElementById(id);
-    this.items = []; this.i = -1; this.mode = null; this.token = 0;
+    this.$ = id => this.root.getElementById(id) || this.layerRoot.getElementById(id);
+    this.items = []; this.i = -1; this.mode = null; this.token = 0; this.speed = 'Jérôme';
   }
 
   connectedCallback() {
+    if (!this.portal.isConnected) document.body.append(this.portal);
+    const seg = [...this.root.querySelectorAll('[data-speed]')];
+    const pickSpeed = b => { this.speed = b.dataset.speed; seg.forEach(x => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); };
+    seg.forEach((b, k) => {
+      b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1;
+      b.onclick = () => pickSpeed(b);
+      b.onkeydown = e => {                                  // radio-group arrow keys
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault(); const n = seg[(k + d + seg.length) % seg.length]; pickSpeed(n); n.focus();
+      };
+    });
     this.$('explore').onclick = () => this.start('explore');
     this.$('changes').onclick = () => this.start('changes');
     this.$('exit').onclick = () => this.stop();
@@ -123,7 +187,7 @@ class JeromeMode extends HTMLElement {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && this.mode && 'speechSynthesis' in window) speechSynthesis.resume(); });
   }
 
-  disconnectedCallback() { this.stop(); }
+  disconnectedCallback() { this.stop(); this.portal.remove(); }
 
   // ---------- shared ----------
   start(mode) {
@@ -134,7 +198,6 @@ class JeromeMode extends HTMLElement {
     document.documentElement.classList.add('jm-blur');
     this.ensureStyle();
     this.$('layer').classList.add('on');
-    this.root.querySelector('.card').style.filter = 'blur(14px) saturate(1.3)';
     document.addEventListener('keydown', this.onKey);
     addEventListener('scroll', this.onScroll, { passive: true });
     addEventListener('resize', this.onScroll);
@@ -153,7 +216,6 @@ class JeromeMode extends HTMLElement {
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     document.documentElement.classList.remove('jm-blur');
     this.$('layer').classList.remove('on');
-    this.root.querySelector('.card').style.filter = '';
     this.$('focus').style.display = 'none';
     document.removeEventListener('keydown', this.onKey);
     removeEventListener('scroll', this.onScroll);
@@ -166,7 +228,7 @@ class JeromeMode extends HTMLElement {
     const s = document.createElement('style');
     s.id = 'jm-style';
     // Blur everything except this component; keep the colours Jérôme can perceive.
-    s.textContent = `html.jm-blur body > :not(jerome-mode){filter:blur(14px) saturate(1.3);transition:filter .4s}
+    s.textContent = `html.jm-blur body > :not(.jm-layer-host){filter:blur(14px) saturate(1.3);transition:filter .4s}
       @media (prefers-reduced-motion:reduce){html.jm-blur body > *{transition:none}}`;
     document.head.append(s);
   }
@@ -179,7 +241,7 @@ class JeromeMode extends HTMLElement {
     this.$('sub').textContent = sub;
   }
 
-  rate(extra) { return extra ?? RATES[this.$('rate').value]; }
+  rate(extra) { return extra ?? RATES[this.speed]; }
 
   /** Pick a voice for the language: same region first, then any; prefer voices installed on the device. */
   voiceFor(lang) {
