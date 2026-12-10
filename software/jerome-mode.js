@@ -15,6 +15,12 @@ const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '
 
 const RATES = { Normal: 1, Fast: 1.8, 'Jérôme': 3 };   // Jérôme listens at about 3× speed
 
+// Every browser on iPhone and iPad is WebKit underneath (iPadOS reports itself as a Mac with touch).
+const UA = navigator.userAgent;
+const IOS = /iP(hone|ad|od)/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+// Safari only lets speech start inside the tap or key press itself, so speech must not wait first.
+const WEBKIT_SPEECH = IOS || (/AppleWebKit/.test(UA) && !/Chrome|Chromium|Edg|OPR/.test(UA));
+
 // What TalkBack announced on the station page before and after our changes.
 // "after" texts are the real accessible names and live messages of the page.
 const CHANGES = [
@@ -111,7 +117,7 @@ class JeromeMode extends HTMLElement {
           </div>
         </div>
         <p class="keys">Turn your sound on. Move with the left and right arrow keys or by swiping; press Esc to leave. If you already use a screen reader, keep yours: this demo speaks on its own.</p>
-        <p class="note">Chrome’s built-in voices top out at about 2× and quietly cap anything faster, so in Chrome “Fast” and “Jérôme” may sound the same. Edge’s voices can usually read faster.</p>
+        <p class="note">Chrome’s built-in voices top out at about 2× and quietly cap anything faster, so in Chrome “Fast” and “Jérôme” may sound the same; Safari on iPhone, iPad and Mac also stops at about 2×. Edge’s voices can usually read faster. On an iPhone, the ring/silent switch can mute the voice.</p>
         <section class="how" aria-labelledby="how-title">
           <h3 id="how-title">How does TalkBack know what to say?</h3>
           <p>It does not see the screen. It reads text written into the page’s code for screen readers. Our volume button only shows a “−” sign, so we gave it a spoken name and linked it to its value:</p>
@@ -214,6 +220,7 @@ class JeromeMode extends HTMLElement {
     if (!this.mode) return;
     this.mode = null; this.token++;
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { /* not supported */ }
     document.documentElement.classList.remove('jm-blur');
     this.$('layer').classList.remove('on');
     this.$('focus').style.display = 'none';
@@ -272,16 +279,27 @@ class JeromeMode extends HTMLElement {
    *  - Chrome may garbage-collect a playing utterance: keep a reference.
    *  - Long utterances stop after ~15 s: speak sentence by sentence.
    *  - onend sometimes never fires: a watchdog keeps the sequence moving.
+   *  - Safari (iPhone, iPad, Mac) only speaks if speak() runs inside the tap
+   *    itself: there the first sentence is spoken at once, with no waiting.
+   *  - iPhones list voices that are not downloaded: there, only the language
+   *    is set and iOS picks the user's own voice for it.
+   *  - Safari's fastest voice speed is rate 2: higher rates are capped.
    */
   async speak(text, lang, rate) {
     const token = ++this.token;
     if (!('speechSynthesis' in window) || !text) { await new Promise(r => setTimeout(r, text ? 0 : 900)); return; }
     const synth = speechSynthesis;
-    if (synth.speaking || synth.pending) { synth.cancel(); await new Promise(r => setTimeout(r, 120)); }
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      if (!WEBKIT_SPEECH) await new Promise(r => setTimeout(r, 120));   // Chrome drops speech right after cancel()
+    }
     if (synth.paused) synth.resume();
-    const voice = this.voiceFor(lang);
+    const voice = IOS ? null : this.voiceFor(lang);
     let r = Math.min(10, rate ?? this.rate());
     if (voice && !voice.localService) r = Math.min(r, 2);
+    // Safari maps rate 2 to the fastest speed its voices have; above that the
+    // value is out of range for the system voice and can fail silently.
+    if (WEBKIT_SPEECH) r = Math.min(r, 2);
     for (const piece of this.chunks(text)) {
       if (token !== this.token) return;
       await new Promise(resolve => {
@@ -293,20 +311,28 @@ class JeromeMode extends HTMLElement {
         const done = () => { clearTimeout(watch); resolve(); };
         const watch = setTimeout(done, 2500 + piece.length * 120 / r);
         u.onend = done;
-        u.onerror = done;
+        u.onerror = e => { if (e.error === 'not-allowed') this.blocked(); done(); };
         synth.speak(u);
         if (synth.paused) synth.resume();
       });
     }
   }
 
-  /** Must run inside the click/key handler: unlocks speech on iOS Safari and others. */
+  /**
+   * Runs inside the click/key handler, just before the first real sentence is
+   * spoken (speaking inside the tap is what lets Safari start speech). On
+   * Safari 16.4+ it also asks for a "playback" audio session, the kind of
+   * page audio that ignores an iPhone's ring/silent switch.
+   */
   unlock() {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(' ');
-    u.volume = 0;
-    speechSynthesis.speak(u);
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
+  }
+
+  /** Speech was refused by the browser: say so in the caption instead of failing silently. */
+  blocked() {
+    this.$('sub').textContent = IOS
+      ? 'No sound? Your iPhone blocked the voice. Check that silent mode is off and the volume is up, then tap Next.'
+      : 'No sound? The browser blocked speech. Click Next to try again.';
   }
 
   move(d) {

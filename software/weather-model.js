@@ -55,7 +55,7 @@ function linear(x, { mean, scale, weights, bias }) {
 }
 
 /** The 51 base predictors: 8 lagged readings, 7 changes, 6 clock/season terms. */
-function basePredictors(series, index, date) {
+export function basePredictors(series, index, date) {
   const samples = LAGS.map(lag => {
     const i = index - lag;
     const row = [series.t[i], series.h[i], series.p[i]];
@@ -63,7 +63,7 @@ function basePredictors(series, index, date) {
     return row;
   });
   const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
-  const annual = TAU * (date - yearStart) / 1000 / (86400 * 365.2425);
+  const annual = TAU * ((date - yearStart) / 1000) / (86400 * 365.2425);  // same order as the Python code
   const clock = TAU * date.getUTCHours() / 24;
   const phase = [Math.sin(clock), Math.cos(clock), Math.sin(annual), Math.cos(annual), Math.sin(2 * annual), Math.cos(2 * annual)];
   const trend = samples.slice(1).map(past => samples[0].map((v, k) => v - past[k]));
@@ -71,7 +71,7 @@ function basePredictors(series, index, date) {
 }
 
 /** 73 physically motivated interaction terms built from the base vector. */
-function expand(base) {
+export function expand(base) {
   const [t, rh, p] = base;
   const [sh, ch, sy, cy] = base.slice(45, 49);
   const clock = Math.atan2(sh, ch), annual = Math.atan2(sy, cy);

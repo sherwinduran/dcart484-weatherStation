@@ -42,13 +42,13 @@
 
 <h2>- An AI forecast from three sensors</h2>
 <p>Our sensor measures temperature, humidity and pressure, with no wind or rain gauge.
-  A formula could only extend the recent trend. A small model trained on four years of Montréal weather
-  learns how changes in pressure and humidity shape the next hours, and runs offline on the Pi.</p>
+  A formula could only extend the recent trend. A model trained on 74 years of hourly Montréal weather (1953–2026)
+  learns how changes in pressure and humidity shape the next hours and how likely rain or snow is, and runs offline on the Pi.</p>
 <p>Below, the real model runs in your browser. Pick a moment in autumn 2026 and compare its forecast
   with the original formula and with what actually happened.</p>
 <forecast-demo>
-  <p>Over 152 forecasts in October and November 2026, the AI model's error for the next 12 hours was 1.52 °C,
-    compared with 2.23 °C for the formula (32% less).</p>
+  <p>Over 152 forecasts in October and November 2026, the AI model's error for the next 12 hours was 1.35 °C,
+    compared with 2.23 °C for the formula (39% less).</p>
 </forecast-demo>
 
 <p>Website, server, voice control and forecast by Tianshun Wu.
