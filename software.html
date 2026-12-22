@@ -63,8 +63,11 @@
   where version 4 waited 72 hours, and it fills the gap after a power cut instead of stopping.</p>
 <p><strong>Offline mode</strong> is the default. The station uses only its own readings and needs no Internet.</p>
 <p><strong>Online mode</strong> is optional. At night the station leaves its own Wi-Fi for a few minutes, joins the home Wi-Fi,
-  downloads public forecasts, and starts its own Wi-Fi again. It then corrects them with its own readings.
+  downloads public forecasts, and starts its own Wi-Fi again.
   With a network cable, its Wi-Fi never stops. No reading from the station is sent.</p>
+<p>The downloads are finished forecasts of temperature, precipitation and cloud from four weather services, and most of
+  the accuracy for later days comes from them. Our correction, trained on their past errors in Montréal, combines the four.
+  The station then adjusts the next 36 hours with its own readings.</p>
 <img src="software/img/online-mode.jpg" style="max-width:100%" alt="The online mode section of the French phone page, twice. Left, offline: fields for the Wi-Fi name and password and a button to switch the mode on. Right, online: the time of the last successful update, a button to update now and a button to go back to offline mode.">
 <table class="modes">
 <caption>Average temperature error at Montréal airport, November 11, 2025 to November 10, 2026, with a simulated update every night</caption>
