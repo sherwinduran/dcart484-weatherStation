@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
+<style>
+.modes{border-collapse:collapse;width:100%;max-width:640px;margin:10px auto 30px;font-size:16px;line-height:1.4}
+.modes caption{text-align:left;font-size:14px;color:#444;padding-bottom:8px}
+.modes th,.modes td{padding:8px 10px;border-bottom:1px solid #ccc;text-align:left}
+.modes thead th{border-bottom:2px solid #000}
+</style>
 <title>DCART 484 Weather Station</title>
 <!-- Software page: Tianshun Wu (website, server, AI forecast) -->
 <script type="module" src="software/signal-flow.js"></script>
@@ -43,13 +49,35 @@
 <h2>- An AI forecast from three sensors</h2>
 <p>Our sensor measures temperature, humidity and pressure, with no wind or rain gauge.
   A formula could only extend the recent trend. A model trained on 74 years of hourly Montréal weather (1953–2026)
-  learns how changes in pressure and humidity shape the next hours and how likely rain or snow is, and runs offline on the Pi.</p>
-<p>Below, the real model runs in your browser. Pick a moment in autumn 2026 and compare its forecast
+  learns how changes in pressure and humidity shape the next hours and how likely rain or snow is, and is built to run offline on the Pi.</p>
+<p>Below, version 4 of the model runs in your browser. Pick a moment in autumn 2026 and compare its forecast
   with the original formula and with what actually happened.</p>
 <forecast-demo>
   <p>Over 152 forecasts in October and November 2026, the AI model's error for the next 12 hours was 1.35 °C,
     compared with 2.23 °C for the formula (39% less).</p>
 </forecast-demo>
+
+<h2>- Version 5: offline first, online if wanted</h2>
+<p>With a complete record, version 5 is only about 1% more accurate than version 4: three sensors in one place
+  can hardly tell us more. What changed is reliability. It forecasts from the first reading after switching on,
+  where version 4 waited 72 hours, and it fills the gap after a power cut instead of stopping.</p>
+<p><strong>Offline mode</strong> is the default. The station uses only its own readings and needs no Internet.</p>
+<p><strong>Online mode</strong> is optional. At night the station leaves its own Wi-Fi for a few minutes, joins the home Wi-Fi,
+  downloads public forecasts, and starts its own Wi-Fi again. It then corrects them with its own readings.
+  With a network cable, its Wi-Fi never stops. No reading from the station is sent.</p>
+<img src="software/img/online-mode.jpg" style="max-width:100%" alt="The online mode section of the French phone page, twice. Left, offline: fields for the Wi-Fi name and password and a button to switch the mode on. Right, online: the time of the last successful update, a button to update now and a button to go back to offline mode.">
+<table class="modes">
+<caption>Average temperature error at Montréal airport, November 11, 2025 to November 10, 2026, with a simulated update every night</caption>
+<thead><tr><th scope="col">Forecast</th><th scope="col">Offline</th><th scope="col">Online</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hours 1–12</th><td>1.36 °C</td><td>0.89 °C</td></tr>
+<tr><th scope="row">Hours 25–48</th><td>2.98 °C</td><td>1.25 °C</td></tr>
+<tr><th scope="row">Hours 49–72</th><td>3.24 °C</td><td>1.48 °C</td></tr>
+</tbody>
+</table>
+<p>The mode is switched on the phone page. If a download fails or is more than five days old, the station goes back
+  to the offline model by itself, and the page always says which mode is in use.
+  The online mode still has to be tested on the real station. Public forecasts: <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
 
 <p>Website, server, voice control and forecast by Tianshun Wu.
   Code: <a href="https://github.com/Alibaba1555/CART-484-weather-info-interface-prototype/tree/Sensor">station website</a> ·
